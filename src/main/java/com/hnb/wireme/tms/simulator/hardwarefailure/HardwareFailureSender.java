@@ -38,7 +38,7 @@ public final class HardwareFailureSender {
         String terminalId = sendTidMid ? cfg.get("terminal.terminal-id", "") : null;
         String merchantId = sendTidMid ? cfg.get("terminal.merchant-id", "") : null;
         String category = cfg.get("hwfail.category", "HARDWARE_FAILURES");
-        HardwareFailureClient client = new HardwareFailureClient(cfg.get("tms.base-url", "http://localhost:8081/api/v1"));
+        HardwareFailureClient client = new HardwareFailureClient(cfg.get("tms.base-url", "http://localhost:8081/api/ai-tms/v1"), cfg.get("tms.auth-token", ""));
         TerminalLog log = new TerminalLog(Path.of(cfg.get("log.dir", "logs")), serial);
 
         log.info("HWFAIL", "TMS " + client.base() + " serial=" + serial + " tid=" + terminalId + " mid=" + merchantId);

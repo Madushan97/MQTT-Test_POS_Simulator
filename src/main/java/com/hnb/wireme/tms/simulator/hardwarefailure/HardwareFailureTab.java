@@ -53,6 +53,7 @@ public final class HardwareFailureTab extends JPanel {
     private final Random random = new Random();
 
     private final JTextField baseUrl = new JTextField();
+    private final JTextField authToken = new JTextField();
     private final JTextField category = new JTextField();
     private final JTextField serial = new JTextField();
     private final JTextField tid = new JTextField();
@@ -68,7 +69,8 @@ public final class HardwareFailureTab extends JPanel {
     public HardwareFailureTab(SimulatorConfig cfg, ScheduledExecutorService exec, Supplier<MqttTerminal.Identity> singleIdentity) {
         super(new BorderLayout());
         this.exec = exec;
-        baseUrl.setText(cfg.get("tms.base-url", "http://localhost:8081/api/v1"));
+        baseUrl.setText(cfg.get("tms.base-url", "http://localhost:8081/api/ai-tms/v1"));
+        authToken.setText(cfg.get("tms.auth-token", ""));
         category.setText(cfg.get("hwfail.category", "HARDWARE_FAILURES"));
         serial.setText(cfg.get("terminal.serial-number", ""));
         tid.setText(cfg.get("terminal.terminal-id", ""));
@@ -100,6 +102,7 @@ public final class HardwareFailureTab extends JPanel {
         FormPanel form = new FormPanel()
                 .section("Endpoint")
                 .row("TMS base URL", baseUrl)
+                .row("x-auth-token", authToken)
                 .section("Error code catalogue")
                 .row("Category", category)
                 .full(load)
@@ -132,13 +135,14 @@ public final class HardwareFailureTab extends JPanel {
 
     private String api() {
         String b = baseUrl.getText().trim();
-        return (b.endsWith("/") ? b.substring(0, b.length() - 1) : b) + "/advanced-insights/tms";
+        return b.endsWith("/") ? b.substring(0, b.length() - 1) : b;
     }
 
     private void loadCodes() {
         String cat = category.getText().trim();
-        String url = api() + "/hardware-failure-error-codes" + (cat.isEmpty() ? "" : "?category=" + enc(cat));
-        Exchange ex = HttpExchanger.send(log, "GET", url, Map.of("Accept", "application/json"), "");
+        String url = api() + "/hardware-failure-error-codes?page=0&size=" + HardwareFailureClient.CODE_PAGE_SIZE
+                + (cat.isEmpty() ? "" : "&category=" + enc(cat));
+        Exchange ex = HttpExchanger.send(log, "GET", url, getHeaders(), "");
         List<HardwareFailureClient.ErrorCode> list;
         try {
             list = ex.ok() ? HardwareFailureClient.parseCodes(ex.responseBody()) : List.of();
@@ -181,7 +185,7 @@ public final class HardwareFailureTab extends JPanel {
         String s = serial.getText().trim();
         String url = api() + "/hardware-failure-transactions?page=0&size=" + pageSize.getValue()
                 + (s.isEmpty() ? "" : "&deviceSerial=" + enc(s));
-        return new ExchangeConsole.Draft("GET", url, Map.of("Accept", "application/json"), "");
+        return new ExchangeConsole.Draft("GET", url, getHeaders(), "");
     }
 
     private String pickCode() {
@@ -198,10 +202,20 @@ public final class HardwareFailureTab extends JPanel {
         return space > 0 ? text.substring(0, space) : text;
     }
 
-    private static Map<String, String> jsonHeaders() {
-        Map<String, String> h = new LinkedHashMap<>();
+    private Map<String, String> jsonHeaders() {
+        Map<String, String> h = getHeaders();
         h.put("Content-Type", "application/json");
+        return h;
+    }
+
+    /** Accept, plus the gateway's x-auth-token when one is filled in. */
+    private Map<String, String> getHeaders() {
+        Map<String, String> h = new LinkedHashMap<>();
         h.put("Accept", "application/json");
+        String token = authToken.getText().trim();
+        if (!token.isEmpty()) {
+            h.put("x-auth-token", token);
+        }
         return h;
     }
 

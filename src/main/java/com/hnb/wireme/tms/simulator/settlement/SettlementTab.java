@@ -96,7 +96,7 @@ public final class SettlementTab extends JPanel {
                          Supplier<MqttTerminal.Identity> singleIdentity) {
         super(new BorderLayout());
         this.exec = exec;
-        String saleUrl = fleetCfg.get("core.sale-url", "http://localhost:28071/api/core/v1/transactions");
+        String saleUrl = fleetCfg.get("core.sale-url", "http://localhost:28500/wireme-service-pos/api/core/v1/transactions");
         url.setText(fleetCfg.get("core.settle-url", saleUrl.replaceAll("/+$", "") + "/settle-state"));
         dbHost.setText(fleetCfg.get("db.host", ""));
         dbPort.setText(fleetCfg.get("db.port", "1521"));

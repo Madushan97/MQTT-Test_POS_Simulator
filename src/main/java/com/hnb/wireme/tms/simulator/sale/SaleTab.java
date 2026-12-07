@@ -78,7 +78,7 @@ public final class SaleTab extends JPanel {
 
     public SaleTab(SimulatorConfig singleCfg, SimulatorConfig fleetCfg, Supplier<MqttTerminal.Identity> singleIdentity) {
         super(new BorderLayout());
-        url.setText(fleetCfg.get("core.sale-url", "http://localhost:28071/api/core/v1/transactions"));
+        url.setText(fleetCfg.get("core.sale-url", "http://localhost:28500/wireme-service-pos/api/core/v1/transactions"));
         currency.setText(fleetCfg.get("core.currency", "LKR"));
         serial.setText(singleCfg.get("terminal.serial-number", ""));
         tid.setText(singleCfg.get("terminal.terminal-id", ""));

@@ -114,7 +114,7 @@ public final class PosSimulator implements MqttCallbackExtended {
         echoIntervalSec = cfg.getInt("echo.interval.seconds", 10);
         statusIntervalSec = cfg.getInt("status.interval.seconds", 30);
         confirmStatus = cfg.get("command.confirm-status", "SUCCESS");
-        hwClient = new HardwareFailureClient(cfg.get("tms.base-url", "http://localhost:8081/api/v1"));
+        hwClient = new HardwareFailureClient(cfg.get("tms.base-url", "http://localhost:8081/api/ai-tms/v1"), cfg.get("tms.auth-token", ""));
         hwCategory = cfg.get("hwfail.category", "HARDWARE_FAILURES");
         hwAutoIntervalSec = cfg.getInt("hwfail.auto-interval.seconds", 0);
         hwSendTidMid = cfg.getBool("hwfail.send-tid-mid", false);

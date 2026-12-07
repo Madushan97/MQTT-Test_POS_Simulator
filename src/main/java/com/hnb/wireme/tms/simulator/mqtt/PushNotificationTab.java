@@ -88,6 +88,7 @@ public final class PushNotificationTab extends JPanel {
     private final ExchangeConsole console = new ExchangeConsole(log, "POST", "GET", "PUBLISH");
 
     private final JTextField baseUrl = new JTextField();
+    private final JTextField authToken = new JTextField();
     private final JTextField userId = new JTextField("simulator");
     private final JRadioButton oneDevice = new JRadioButton("One device (create)", true);
     private final JRadioButton bulk = new JRadioButton("Bulk (create/bulk)");
@@ -109,7 +110,8 @@ public final class PushNotificationTab extends JPanel {
         super(new BorderLayout());
         this.exec = exec;
         this.single = single;
-        baseUrl.setText(cfg.get("tms.base-url", "http://localhost:8081/api/v1"));
+        baseUrl.setText(cfg.get("tms.base-url", "http://localhost:8081/api/ai-tms/v1"));
+        authToken.setText(cfg.get("tms.auth-token", ""));
         copyFromSingle();
         ButtonGroup g = new ButtonGroup();
         g.add(oneDevice);
@@ -160,6 +162,7 @@ public final class PushNotificationTab extends JPanel {
         FormPanel form = new FormPanel()
                 .section("1 · Queue an operation (admin REST)")
                 .row("TMS base URL", baseUrl)
+                .row("x-auth-token", authToken)
                 .row("user-id header", userId)
                 .full(oneDevice)
                 .full(useSingle)
@@ -256,9 +259,8 @@ public final class PushNotificationTab extends JPanel {
             body.put(String.valueOf(bulkTarget.getSelectedItem()), parseIds());
             path = "/push-operations/create/bulk";
         }
-        Map<String, String> h = new LinkedHashMap<>();
+        Map<String, String> h = getHeaders();
         h.put("Content-Type", "application/json");
-        h.put("Accept", "application/json");
         h.put("user-id", userId.getText().trim());
         return new ExchangeConsole.Draft("POST", api() + path, h, Json.pretty(body));
     }
@@ -295,7 +297,7 @@ public final class PushNotificationTab extends JPanel {
     }
 
     private ExchangeConsole.Draft getDraft(String path) {
-        return new ExchangeConsole.Draft("GET", api() + path, Map.of("Accept", "application/json"), "");
+        return new ExchangeConsole.Draft("GET", api() + path, getHeaders(), "");
     }
 
     /** Starting points only: ACTV/INT carry no params; DIN/LOG need none; the rest are free-form. */
@@ -403,7 +405,7 @@ public final class PushNotificationTab extends JPanel {
             }
             await(t.publish(t.topic("update/confirm"), MqttTerminal.confirmPayload(t.id, op, status), t.qos(), false, log));
             HttpExchanger.send(log, "GET", api() + "/push-operations?page=0&pageSize=" + pageSize.getValue()
-                    + "&key=serialNo&value=" + enc(id.serial()), Map.of("Accept", "application/json"), "");
+                    + "&key=serialNo&value=" + enc(id.serial()), getHeaders(), "");
         } finally {
             t.autoConfirm = wasAuto;
         }
@@ -483,7 +485,18 @@ public final class PushNotificationTab extends JPanel {
 
     private String api() {
         String b = baseUrl.getText().trim();
-        return (b.endsWith("/") ? b.substring(0, b.length() - 1) : b) + "/advanced-insights/tms/push";
+        return (b.endsWith("/") ? b.substring(0, b.length() - 1) : b) + "/push";
+    }
+
+    /** Accept, plus the gateway's x-auth-token when one is filled in. */
+    private Map<String, String> getHeaders() {
+        Map<String, String> h = new LinkedHashMap<>();
+        h.put("Accept", "application/json");
+        String token = authToken.getText().trim();
+        if (!token.isEmpty()) {
+            h.put("x-auth-token", token);
+        }
+        return h;
     }
 
     private static String enc(String s) {

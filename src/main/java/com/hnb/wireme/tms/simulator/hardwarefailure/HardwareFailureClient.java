@@ -28,7 +28,7 @@ import java.util.Map;
  *   POST {base}/hardware-failure-transactions                             report one failure
  *   GET  {base}/hardware-failure-transactions?deviceSerial=...            read them back
  *
- * where base = tms.base-url + "/advanced-insights/tms". This is plain HTTP, not MQTT: the TMS exposes
+ * where base = tms.base-url (the TMS API root, e.g. .../api/ai-tms/v1). This is plain HTTP, not MQTT: the TMS exposes
  * hardware failures as a REST endpoint only — there is no push-device topic for them.
  */
 public final class HardwareFailureClient {
@@ -41,9 +41,12 @@ public final class HardwareFailureClient {
 
     private final Gson gson = new Gson();
     private final String base;
+    private final String authToken;
 
-    public HardwareFailureClient(String tmsBaseUrl) {
-        this.base = stripSlash(tmsBaseUrl) + "/advanced-insights/tms";
+    /** {@code authToken} goes out as x-auth-token when non-blank (the gateway requires it). */
+    public HardwareFailureClient(String tmsBaseUrl, String authToken) {
+        this.base = stripSlash(tmsBaseUrl);
+        this.authToken = authToken == null ? "" : authToken.trim();
     }
 
     public String base() {
@@ -52,8 +55,8 @@ public final class HardwareFailureClient {
 
     /** The hardware codes from ADVANCED_INSIGHTS_FAILURE_ERROR_CODES via the TMS list endpoint. */
     public List<ErrorCode> fetchErrorCodes(String category) throws IOException {
-        String url = base + "/hardware-failure-error-codes"
-                + (category == null || category.isBlank() ? "" : "?category=" + enc(category));
+        String url = base + "/hardware-failure-error-codes?page=0&size=" + CODE_PAGE_SIZE
+                + (category == null || category.isBlank() ? "" : "&category=" + enc(category));
         Result r = send(HttpRequest.newBuilder(URI.create(url)).GET(), null);
         if (!r.ok()) {
             throw new IOException("GET " + url + " -> " + describe(r));
@@ -61,10 +64,18 @@ public final class HardwareFailureClient {
         return parseCodes(r.body());
     }
 
-    /** The JSON array the error-code list endpoint returns, reduced to the fields a sender needs. */
+    /** One page big enough for the whole catalogue (the list endpoint requires page and size). */
+    public static final int CODE_PAGE_SIZE = 1000;
+
+    /**
+     * The error-code list reduced to the fields a sender needs. Takes the paged response
+     * ({@code {"items": [...], ...}}) and, for older TMS builds, a bare array.
+     */
     static List<ErrorCode> parseCodes(String json) {
         List<ErrorCode> codes = new ArrayList<>();
-        for (JsonElement e : JsonParser.parseString(json).getAsJsonArray()) {
+        JsonElement root = JsonParser.parseString(json);
+        JsonArray rows = root.isJsonArray() ? root.getAsJsonArray() : root.getAsJsonObject().getAsJsonArray("items");
+        for (JsonElement e : rows == null ? new JsonArray() : rows) {
             JsonObject o = e.getAsJsonObject();
             codes.add(new ErrorCode(str(o, "code"), str(o, "description"), str(o, "subCategory"), str(o, "stage")));
         }
@@ -131,6 +142,9 @@ public final class HardwareFailureClient {
     }
 
     private Result send(HttpRequest.Builder builder, String json) {
+        if (!authToken.isEmpty()) {
+            builder.header("x-auth-token", authToken);
+        }
         HttpRequest request = builder.timeout(Duration.ofSeconds(10)).build();
         try {
             HttpResponse<String> response = HttpClient.newHttpClient()
